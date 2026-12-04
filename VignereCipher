@@ -1,0 +1,18 @@
+'''
+def generate_key(msg, key):
+    
+
+
+def encrypt(msg, key):
+
+
+def decrypt(msg, key):
+'''
+
+
+def main():
+
+
+
+if __name__ == "__main__":
+     main()
