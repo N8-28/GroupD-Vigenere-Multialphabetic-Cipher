@@ -31,9 +31,12 @@ from VignereCipher import decrypt, encrypt
 
 STYLE = """
 QWidget { font-size: 14px; font-family: "Times New Roman"; }
+QMainWindow { background: qlineargradient(x1: 0, y1: 0, x2: 1, y2: 1, stop: 0 #000000, stop: 1 #434343); }
 QLabel#title { font-size: 26px; font-weight: bold; }
+QLabel#field { color: white; }
 QLabel#subtitle { color: #555; }
 QPushButton { padding: 8px 18px; border: 1px solid #707070; border-radius: 0px; }
+QPushButton#run { background-color: black; }
 QPushButton#choice { font-size: 18px; padding: 18px; min-width: 200px; }
 """
 
@@ -88,18 +91,22 @@ class CipherScreen(QWidget):
         self.heading.setObjectName("title")
 
         self.input_label = QLabel()
+        self.input_label.setObjectName("field")
         self.input_box = QPlainTextEdit()
         self.input_box.setFixedHeight(100)
 
-        key_label = QLabel("Key:")
+        key_label = QLabel("<u>Key</u>:")
+        key_label.setObjectName("field")
         self.key_box = QLineEdit()
         self.key_box.setPlaceholderText("Letters only, e.g. LEMON")
         self.key_box.returnPressed.connect(self.run)
 
         self.run_btn = QPushButton()
+        self.run_btn.setObjectName("run")
         self.run_btn.clicked.connect(self.run)
 
         self.output_label = QLabel()
+        self.output_label.setObjectName("field")
         self.output_box = QPlainTextEdit()
         self.output_box.setFixedHeight(100)
         self.output_box.setReadOnly(True)
@@ -133,16 +140,16 @@ class CipherScreen(QWidget):
         self.clear()
         if mode == "encrypt":
             self.heading.setText("Encrypt")
-            self.input_label.setText("Plaintext:")
+            self.input_label.setText("<u>Plaintext</u>:")
             self.input_box.setPlaceholderText("Enter the message to encrypt")
             self.run_btn.setText("Encrypt")
-            self.output_label.setText("Ciphertext:")
+            self.output_label.setText("<u>Ciphertext</u>:")
         else:
             self.heading.setText("Decrypt")
-            self.input_label.setText("Ciphertext:")
+            self.input_label.setText("<u>Ciphertext</u>:")
             self.input_box.setPlaceholderText("Enter the message to decrypt")
             self.run_btn.setText("Decrypt")
-            self.output_label.setText("Plaintext:")
+            self.output_label.setText("<u>Plaintext</u>:")
         self.input_box.setFocus()
 
     def run(self):
