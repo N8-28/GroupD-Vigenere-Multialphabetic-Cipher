@@ -1,0 +1,225 @@
+"""PyQt6 GUI for the Vigenere (multialphabetic) cipher.
+
+Run with:  python PyqtGUI
+
+Letters are shifted by the matching key letter; case is preserved.
+Non-letter characters (spaces, digits, punctuation) pass through unchanged
+and do not consume a key letter.
+"""
+
+import sys
+
+from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import (
+    QApplication,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QMainWindow,
+    QMessageBox,
+    QPlainTextEdit,
+    QPushButton,
+    QStackedWidget,
+    QVBoxLayout,
+    QWidget,
+)
+
+
+# ---------- Cipher logic ----------
+
+def _clean_key(key: str) -> str:
+    cleaned = "".join(ch for ch in key.upper() if ch.isalpha() and ch.isascii())
+    if not cleaned:
+        raise ValueError("The key must contain at least one letter (A-Z).")
+    return cleaned
+
+
+def _shift_text(text: str, key: str, direction: int) -> str:
+    key = _clean_key(key)
+    result = []
+    key_index = 0
+    for ch in text:
+        if ch.isascii() and ch.isalpha():
+            base = ord("A") if ch.isupper() else ord("a")
+            shift = ord(key[key_index % len(key)]) - ord("A")
+            result.append(chr((ord(ch) - base + direction * shift) % 26 + base))
+            key_index += 1
+        else:
+            result.append(ch)
+    return "".join(result)
+
+
+def encrypt(plaintext: str, key: str) -> str:
+    return _shift_text(plaintext, key, 1)
+
+
+def decrypt(ciphertext: str, key: str) -> str:
+    return _shift_text(ciphertext, key, -1)
+
+
+# ---------- GUI ----------
+
+STYLE = """
+QWidget { font-size: 14px; }
+QLabel#title { font-size: 26px; font-weight: bold; }
+QLabel#subtitle { color: #555; }
+QPushButton { padding: 8px 18px; }
+QPushButton#choice { font-size: 18px; padding: 18px; min-width: 200px; }
+"""
+
+
+class MainMenu(QWidget):
+    """Start screen: the user picks Encrypt or Decrypt."""
+
+    def __init__(self, on_choose):
+        super().__init__()
+        layout = QVBoxLayout(self)
+        layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.setSpacing(16)
+
+        title = QLabel("Vigenere Cipher")
+        title.setObjectName("title")
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        subtitle = QLabel("Choose an option to begin")
+        subtitle.setObjectName("subtitle")
+        subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        encrypt_btn = QPushButton("Encrypt")
+        encrypt_btn.setObjectName("choice")
+        encrypt_btn.clicked.connect(lambda: on_choose("encrypt"))
+
+        decrypt_btn = QPushButton("Decrypt")
+        decrypt_btn.setObjectName("choice")
+        decrypt_btn.clicked.connect(lambda: on_choose("decrypt"))
+
+        buttons = QHBoxLayout()
+        buttons.setSpacing(20)
+        buttons.addWidget(encrypt_btn)
+        buttons.addWidget(decrypt_btn)
+
+        layout.addWidget(title)
+        layout.addWidget(subtitle)
+        layout.addSpacing(10)
+        layout.addLayout(buttons)
+
+
+class CipherScreen(QWidget):
+    """Screen where the user enters text and a key and sees the result."""
+
+    def __init__(self, on_back):
+        super().__init__()
+        self.mode = "encrypt"
+
+        layout = QVBoxLayout(self)
+        layout.setSpacing(10)
+
+        self.heading = QLabel()
+        self.heading.setObjectName("title")
+
+        self.input_label = QLabel()
+        self.input_box = QPlainTextEdit()
+
+        key_label = QLabel("Key:")
+        self.key_box = QLineEdit()
+        self.key_box.setPlaceholderText("Letters only, e.g. LEMON")
+        self.key_box.returnPressed.connect(self.run)
+
+        self.run_btn = QPushButton()
+        self.run_btn.clicked.connect(self.run)
+
+        self.output_label = QLabel()
+        self.output_box = QPlainTextEdit()
+        self.output_box.setReadOnly(True)
+
+        copy_btn = QPushButton("Copy Result")
+        copy_btn.clicked.connect(self.copy_result)
+        clear_btn = QPushButton("Clear")
+        clear_btn.clicked.connect(self.clear)
+        back_btn = QPushButton("Back to Menu")
+        back_btn.clicked.connect(on_back)
+
+        bottom = QHBoxLayout()
+        bottom.addWidget(back_btn)
+        bottom.addStretch()
+        bottom.addWidget(clear_btn)
+        bottom.addWidget(copy_btn)
+
+        layout.addWidget(self.heading)
+        layout.addWidget(self.input_label)
+        layout.addWidget(self.input_box)
+        layout.addWidget(key_label)
+        layout.addWidget(self.key_box)
+        layout.addWidget(self.run_btn)
+        layout.addWidget(self.output_label)
+        layout.addWidget(self.output_box)
+        layout.addLayout(bottom)
+
+    def set_mode(self, mode):
+        self.mode = mode
+        self.clear()
+        if mode == "encrypt":
+            self.heading.setText("Encrypt")
+            self.input_label.setText("Plaintext:")
+            self.input_box.setPlaceholderText("Enter the message to encrypt")
+            self.run_btn.setText("Encrypt")
+            self.output_label.setText("Ciphertext:")
+        else:
+            self.heading.setText("Decrypt")
+            self.input_label.setText("Ciphertext:")
+            self.input_box.setPlaceholderText("Enter the message to decrypt")
+            self.run_btn.setText("Decrypt")
+            self.output_label.setText("Plaintext:")
+        self.input_box.setFocus()
+
+    def run(self):
+        text = self.input_box.toPlainText()
+        if not text.strip():
+            QMessageBox.warning(self, "Missing text", "Please enter a message.")
+            return
+        try:
+            func = encrypt if self.mode == "encrypt" else decrypt
+            self.output_box.setPlainText(func(text, self.key_box.text()))
+        except ValueError as err:
+            QMessageBox.warning(self, "Invalid key", str(err))
+
+    def copy_result(self):
+        QApplication.clipboard().setText(self.output_box.toPlainText())
+
+    def clear(self):
+        self.input_box.clear()
+        self.key_box.clear()
+        self.output_box.clear()
+
+
+class MainWindow(QMainWindow):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("Vigenere Cipher")
+        self.resize(600, 560)
+
+        self.stack = QStackedWidget()
+        self.menu = MainMenu(self.open_cipher)
+        self.cipher = CipherScreen(self.show_menu)
+        self.stack.addWidget(self.menu)
+        self.stack.addWidget(self.cipher)
+        self.setCentralWidget(self.stack)
+
+    def open_cipher(self, mode):
+        self.cipher.set_mode(mode)
+        self.stack.setCurrentWidget(self.cipher)
+
+    def show_menu(self):
+        self.stack.setCurrentWidget(self.menu)
+
+
+def main():
+    app = QApplication(sys.argv)
+    app.setStyleSheet(STYLE)
+    window = MainWindow()
+    window.show()
+    sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()
